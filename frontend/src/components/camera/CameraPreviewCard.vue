@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import { Camera, Picture, Refresh, SwitchButton, VideoCamera } from '@element-plus/icons-vue'
 
 import { apiPost } from '../../services/api'
 
@@ -42,10 +43,13 @@ const imageUrl = computed(() => {
 })
 
 const modeLabel = computed(() => {
-  if (previewMode.value === 'webrtc' && hasWebrtc.value) return 'webrtc'
-  if (previewMode.value === 'snapshot' || streamFailed.value) return 'snapshot'
-  return 'mjpeg'
+  if (previewMode.value === 'webrtc' && hasWebrtc.value) return 'WebRTC'
+  if (previewMode.value === 'snapshot' || streamFailed.value) return '快照'
+  return 'MJPEG'
 })
+
+const statusType = computed(() => (props.camera.status === 'online' ? 'success' : 'info'))
+const statusText = computed(() => (props.camera.status === 'online' ? '在线' : props.camera.status || '未知'))
 
 const timer = window.setInterval(() => {
   if ((previewMode.value === 'snapshot' || props.mode === 'snapshot' || streamFailed.value) && props.camera?.snapshotUrl) {
@@ -169,48 +173,182 @@ async function openGate() {
 </script>
 
 <template>
-  <el-card>
+  <el-card class="camera-card">
     <template #header>
-      <el-space style="width: 100%; justify-content: space-between">
-        <span>{{ camera.name || camera.gate || '摄像头' }}</span>
-        <el-space>
+      <div class="camera-card__head">
+        <div>
+          <div class="camera-card__name">{{ camera.name || camera.gate || '摄像头' }}</div>
+          <div class="camera-card__meta">{{ camera.gate || '未分组' }} · Door {{ camera.id || '-' }}</div>
+        </div>
+        <div class="camera-card__tags">
           <el-tag v-if="doorOpen !== null" size="small" :type="doorOpen ? 'warning' : 'info'">
-            {{ doorOpen ? '开闸中' : '已落杆' }}
+            {{ doorOpen ? '闸门开启' : '闸门关闭' }}
           </el-tag>
-          <el-tag size="small" :type="camera.status === 'online' ? 'success' : 'info'">
-            {{ camera.status || '-' }} / {{ modeLabel }}
-          </el-tag>
-        </el-space>
-      </el-space>
+          <el-tag size="small" :type="statusType">{{ statusText }} / {{ modeLabel }}</el-tag>
+        </div>
+      </div>
     </template>
 
-    <iframe
-      v-if="previewMode === 'webrtc' && hasWebrtc"
-      :src="camera.webrtcUrl"
-      :title="camera.name || 'camera'"
-      allow="autoplay; fullscreen; picture-in-picture"
-      style="width: 100%; height: 220px; border: 0; background: #111a2e"
-    />
-    <img
-      v-else-if="imageUrl"
-      :src="imageUrl"
-      :alt="camera.name || 'camera'"
-      style="width: 100%; height: 220px; object-fit: cover; background: #111a2e"
-      @load="handleImageLoad"
-      @error="handleImageError"
-    />
-    <el-empty v-else description="暂无视频流" />
-
-    <div v-if="lastPlate" style="margin-top: 8px; font-size: 13px; color: #4f8cf7">
-      最近车牌：{{ lastPlate }}
+    <div class="camera-stage">
+      <iframe
+        v-if="previewMode === 'webrtc' && hasWebrtc"
+        :src="camera.webrtcUrl"
+        :title="camera.name || 'camera'"
+        allow="autoplay; fullscreen; picture-in-picture"
+        class="camera-stage__media"
+      />
+      <img
+        v-else-if="imageUrl"
+        :src="imageUrl"
+        :alt="camera.name || 'camera'"
+        class="camera-stage__media"
+        @load="handleImageLoad"
+        @error="handleImageError"
+      />
+      <el-empty v-else class="camera-stage__empty" description="暂无视频流" />
+      <div class="camera-stage__overlay">
+        <span>{{ modeLabel }}</span>
+        <span v-if="streamFailed">已切换快照</span>
+      </div>
     </div>
 
-    <el-space style="margin-top: 12px">
-      <el-button v-if="hasWebrtc" size="small" @click="useWebrtc">WebRTC</el-button>
-      <el-button size="small" @click="useMjpeg">MJPEG</el-button>
-      <el-button size="small" @click="useSnapshot">快照</el-button>
-      <el-button size="small" :loading="loading" @click="captureSnapshot">抓拍</el-button>
-      <el-button size="small" type="primary" :loading="loading" @click="openGate">开闸</el-button>
-    </el-space>
+    <div class="camera-card__footer">
+      <div class="camera-card__plate">
+        <span class="camera-card__plate-label">最近车牌</span>
+        <strong>{{ lastPlate || '-' }}</strong>
+      </div>
+      <div class="camera-card__controls">
+        <el-tooltip v-if="hasWebrtc" content="WebRTC 预览" placement="top">
+          <el-button :icon="VideoCamera" circle @click="useWebrtc" />
+        </el-tooltip>
+        <el-tooltip content="MJPEG 预览" placement="top">
+          <el-button :icon="Refresh" circle @click="useMjpeg" />
+        </el-tooltip>
+        <el-tooltip content="快照预览" placement="top">
+          <el-button :icon="Picture" circle @click="useSnapshot" />
+        </el-tooltip>
+        <el-tooltip content="抓拍" placement="top">
+          <el-button :icon="Camera" circle :loading="loading" @click="captureSnapshot" />
+        </el-tooltip>
+        <el-tooltip content="开闸" placement="top">
+          <el-button type="primary" :icon="SwitchButton" circle :loading="loading" @click="openGate" />
+        </el-tooltip>
+      </div>
+    </div>
   </el-card>
 </template>
+
+<style scoped>
+.camera-card.el-card {
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  box-shadow: 0 10px 24px rgba(31, 41, 55, 0.07);
+}
+
+.camera-card :deep(.el-card__header) {
+  padding: 13px 14px;
+  border-bottom-color: var(--line-soft);
+}
+
+.camera-card :deep(.el-card__body) {
+  padding: 0;
+}
+
+.camera-card__head {
+  min-height: 42px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.camera-card__name {
+  font-size: 15px;
+  font-weight: 750;
+  color: var(--text);
+}
+
+.camera-card__meta {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.camera-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.camera-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  min-height: 220px;
+  overflow: hidden;
+  background: #0b1220;
+}
+
+.camera-stage__media {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: 0;
+  object-fit: cover;
+  background: #0b1220;
+}
+
+.camera-stage__empty {
+  height: 100%;
+  background: #0b1220;
+}
+
+.camera-stage__overlay {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #dbeafe;
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.camera-stage__overlay span {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+}
+
+.camera-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--line-soft);
+  background: var(--surface);
+}
+
+.camera-card__plate {
+  min-width: 110px;
+}
+
+.camera-card__plate-label {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.camera-card__controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+</style>

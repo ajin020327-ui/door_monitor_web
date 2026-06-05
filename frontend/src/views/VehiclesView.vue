@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import { Delete, Download, Edit, Plus, Search, Upload } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import { apiGet, apiPost } from '../services/api'
@@ -73,7 +74,7 @@ async function openEdit(row) {
     const response = await apiPost('/get-car-group', { plate_no: row.plate_no })
     form.group_id = response.data.group_id || ''
   } catch (error) {
-    // 保留列表展示的用户组，不阻断编辑
+    // 保留列表中展示的用户组，不阻断编辑。
   }
   dialogVisible.value = true
 }
@@ -181,63 +182,76 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div>
-    <el-card>
-      <el-form :inline="true">
-        <el-form-item label="姓名"><el-input v-model="filters.true_name" clearable /></el-form-item>
-        <el-form-item label="车牌号"><el-input v-model="filters.plate_no" clearable /></el-form-item>
+  <div class="page-shell">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">车辆管理</h1>
+        <div class="page-subtitle">维护车辆、车主、用户组、有效期和批量导入数据。</div>
+      </div>
+      <div class="page-actions">
+        <el-button type="primary" :icon="Plus" @click="openAdd">新增车辆</el-button>
+        <el-button :icon="Download" @click="exportVehicles">导出</el-button>
+        <el-button :icon="Download" @click="downloadTemplate">模板</el-button>
+        <el-upload :show-file-list="false" :http-request="uploadImport" accept=".xlsx,.xls">
+          <el-button :icon="Upload" :loading="importing">导入</el-button>
+        </el-upload>
+      </div>
+    </div>
+
+    <el-card class="toolbar-card">
+      <el-form class="toolbar-form" :inline="true">
+        <el-form-item label="姓名"><el-input v-model="filters.true_name" clearable placeholder="车主姓名" /></el-form-item>
+        <el-form-item label="车牌号"><el-input v-model="filters.plate_no" clearable placeholder="输入车牌" /></el-form-item>
         <el-form-item label="用户组">
           <el-select v-model="filters.group_id" clearable style="width: 180px">
             <el-option v-for="group in groups" :key="group.id" :label="group.group_name" :value="group.id" />
           </el-select>
         </el-form-item>
-        <el-form-item><el-button type="primary" :loading="loading" @click="load">查询</el-button></el-form-item>
-        <el-form-item><el-button @click="openAdd">新增车辆</el-button></el-form-item>
-        <el-form-item><el-button @click="exportVehicles">导出</el-button></el-form-item>
-        <el-form-item><el-button @click="downloadTemplate">下载模板</el-button></el-form-item>
         <el-form-item>
-          <el-upload :show-file-list="false" :http-request="uploadImport" accept=".xlsx,.xls">
-            <el-button :loading="importing">批量导入</el-button>
-          </el-upload>
+          <el-button type="primary" :icon="Search" :loading="loading" @click="load">查询</el-button>
         </el-form-item>
       </el-form>
     </el-card>
 
     <el-alert
       v-if="importResult"
-      style="margin-top: 12px"
       :title="`导入结果：成功 ${importResult.successCount || 0} 条，失败 ${importResult.failureCount || 0} 条`"
       type="info"
       show-icon
       :closable="false"
     />
 
-    <el-card style="margin-top: 16px">
+    <el-card class="panel">
       <template #header>
-        <el-space>
-          <span>车辆列表</span>
-          <el-button size="small" type="danger" @click="deleteSelected">批量删除</el-button>
-          <el-button size="small" @click="openExtend">批量延期</el-button>
-        </el-space>
+        <div class="page-header" style="align-items: center">
+          <div class="status-line">
+            <span>车辆列表</span>
+            <el-tag size="small" type="info">{{ rows.length }} 辆</el-tag>
+          </div>
+          <div class="page-actions">
+            <el-button size="small" type="danger" :icon="Delete" @click="deleteSelected">批量删除</el-button>
+            <el-button size="small" @click="openExtend">批量延期</el-button>
+          </div>
+        </div>
       </template>
-      <el-table :data="rows" size="small" v-loading="loading" @selection-change="onSelectionChange">
+      <el-table class="data-table" :data="rows" size="small" v-loading="loading" @selection-change="onSelectionChange">
         <el-table-column type="selection" width="48" />
         <el-table-column prop="true_name" label="姓名" />
-        <el-table-column prop="mobile" label="手机号" />
+        <el-table-column prop="mobile" label="手机号" min-width="120" />
         <el-table-column prop="plate_no" label="车牌号" />
-        <el-table-column prop="begin_time" label="开始时间" width="170" />
-        <el-table-column prop="end_time" label="结束时间" width="170" />
+        <el-table-column prop="begin_time" label="开始时间" min-width="170" />
+        <el-table-column prop="end_time" label="结束时间" min-width="170" />
         <el-table-column prop="group_name" label="用户组" />
         <el-table-column label="操作" width="100">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+            <el-button link type="primary" :icon="Edit" @click="openEdit(row)">编辑</el-button>
           </template>
         </el-table-column>
       </el-table>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" title="车辆信息" width="520px">
-      <el-form label-width="90px">
+    <el-dialog v-model="dialogVisible" title="车辆信息" width="560px">
+      <el-form label-width="96px">
         <el-form-item label="车主姓名"><el-input v-model="form.true_name" /></el-form-item>
         <el-form-item label="手机号"><el-input v-model="form.mobile" /></el-form-item>
         <el-form-item label="车牌号"><el-input v-model="form.plate_no" /></el-form-item>
@@ -260,8 +274,8 @@ onMounted(async () => {
       </template>
     </el-dialog>
 
-    <el-dialog v-model="extendVisible" title="批量延期" width="420px">
-      <el-form label-width="90px">
+    <el-dialog v-model="extendVisible" title="批量延期" width="440px">
+      <el-form label-width="96px">
         <el-form-item label="结束时间"><el-input v-model="extendForm.end_time" placeholder="YYYY-MM-DD HH:mm:ss" /></el-form-item>
       </el-form>
       <template #footer>
