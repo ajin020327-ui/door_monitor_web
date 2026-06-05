@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ParkFlow · 停车管理系统</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="app-shell">
+    <!-- ============ 侧边栏 ============ -->
+    <aside class="sidebar" id="sidebar">
+        <div class="brand">
+            <div class="logo">P</div>
+            <div class="name">Park<span>Flow</span></div>
+        </div>
+        <nav class="nav">
+            <div class="nav-group-title">监控</div>
+            <div class="nav-item active" data-view="dashboard" data-title="仪表盘">
+                <span class="icon">📊</span><span class="label">仪表盘</span>
+                <span class="nav-badge" id="navBadgeCurrentIn">0</span>
+            </div>
+            <div class="nav-item" data-view="records" data-title="车辆进出记录">
+                <span class="icon">📋</span><span class="label">进出记录</span>
+            </div>
+            <div class="nav-item" data-view="gate-control" data-title="道闸控制">
+                <span class="icon">🚪</span><span class="label">道闸控制</span>
+            </div>
+
+            <div class="nav-group-title">管理</div>
+            <div class="nav-item" data-view="reports" data-title="统计报表">
+                <span class="icon">📈</span><span class="label">统计报表</span>
+            </div>
+            <div class="nav-item" data-view="vehicles" data-title="车辆管理">
+                <span class="icon">➕</span><span class="label">车辆管理</span>
+            </div>
+            <div class="nav-item" data-view="groups" data-title="用户组 / 通道权限">
+                <span class="icon">👥</span><span class="label">用户组 / 通道</span>
+                <span class="nav-badge muted" id="navBadgeGroups">0</span>
+            </div>
+        </nav>
+        <div class="sidebar-foot">
+            <div class="avatar">A</div>
+            <div>
+                <div class="who">admin</div>
+                <div class="role">系统管理员</div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ============ 主区 ============ -->
+    <div class="main">
+        <header class="topbar">
+            <button class="menu-toggle" id="menuToggle">☰</button>
+            <div class="page-title" id="pageTitle">仪表盘</div>
+            <div class="global-search">
+                <span class="s-icon">🔍</span>
+                <input type="text" id="globalSearch" placeholder="搜索车牌号 / 车主，回车查询进出记录…">
+            </div>
+            <div class="topbar-right">
+                <span class="clock" id="clock">--:--:--</span>
+                <button class="icon-btn" id="notifBtn" title="通知中心"><span>🔔</span><span class="dot"></span></button>
+                <button id="topAddCarBtn">＋ 车辆入场</button>
+                <a href="/settings" class="icon-btn" title="设置">⚙️</a>
+                <a href="/logout" class="icon-btn" title="退出登录">⎋</a>
+            </div>
+        </header>
+
+        <main class="content">
+            <!-- ====================== 仪表盘 ====================== -->
+            <section class="view active" id="view-dashboard">
+                <div class="view-head">
+                    <div><h2>仪表盘</h2><div class="sub">停车场实时运行概览（数据每 15 秒自动刷新）</div></div>
+                    <button class="btn-ghost btn-sm" id="dashRefresh">↻ 刷新</button>
+                </div>
+
+                <div class="grid grid-4">
+                    <div class="metric accent-blue">
+                        <div class="m-icon">🚗</div>
+                        <div class="m-label">注册车辆总数</div>
+                        <div class="m-value" id="mv-vehicles">—</div>
+                        <div class="m-trend flat" id="mt-vehicles"></div>
+                    </div>
+                    <div class="metric accent-green">
+                        <div class="m-icon">🅿️</div>
+                        <div class="m-label">当前在场（估算）</div>
+                        <div class="m-value" id="mv-currentin">—</div>
+                        <div class="m-trend flat" id="mt-currentin">最近一次进出为「进」的车辆</div>
+                    </div>
+                    <div class="metric accent-amber">
+                        <div class="m-icon">⬇️</div>
+                        <div class="m-label">今日进场</div>
+                        <div class="m-value" id="mv-todayin">—</div>
+                        <div class="m-trend flat" id="mt-todayin"></div>
+                    </div>
+                    <div class="metric accent-purple">
+                        <div class="m-icon">⬆️</div>
+                        <div class="m-label">今日出场</div>
+                        <div class="m-value" id="mv-todayout">—</div>
+                        <div class="m-trend flat" id="mt-todayout"></div>
+                    </div>
+                </div>
+
+	                <!-- 摄像头实时预览 -->
+	                <div class="card card-pad" id="camVideoCard" style="margin-top:18px;">
+	                    <div class="card-head"><span class="card-title">🎥 道闸实时画面</span></div>
+	                    <div class="cam-grid" id="camGrid"></div>
+	                </div>
+
+                <div class="grid grid-65-35" style="margin-top:18px;">
+                    <div class="card card-pad">
+                        <div class="card-head">
+                            <span class="card-title">今日各时段进出量</span>
+                            <div class="chart-legend">
+                                <span><i style="background:var(--success)"></i>进场</span>
+                                <span><i style="background:var(--danger)"></i>出场</span>
+                            </div>
+                        </div>
+                        <div class="chart-wrap" id="hourlyChart"><div class="skeleton" style="height:220px"></div></div>
+                    </div>
+                    <div class="card card-pad">
+                        <div class="card-head"><span class="card-title">最近进出记录</span></div>
+                        <div class="recent-list" id="recentList"><div class="skeleton" style="height:220px"></div></div>
+                    </div>
+                </div>
+
+                <div class="grid grid-2" style="margin-top:18px;">
+                    <div class="card card-pad">
+                        <div class="card-head">
+                            <span class="card-title">近 7 天进出趋势</span>
+                            <div class="chart-legend">
+                                <span><i style="background:var(--success)"></i>进场</span>
+                                <span><i style="background:var(--danger)"></i>出场</span>
+                            </div>
+                        </div>
+                        <div class="chart-wrap" id="weeklyChart"><div class="skeleton" style="height:200px"></div></div>
+                    </div>
+                    <div class="card card-pad">
+                        <div class="card-head"><span class="card-title">系统概况</span></div>
+                        <div class="grid grid-2">
+                            <div><div class="m-label">闸机通道数</div><div class="m-value" id="mv-doors" style="font-size:24px">—</div></div>
+                            <div><div class="m-label">用户组数</div><div class="m-value" id="mv-groups" style="font-size:24px">—</div></div>
+                        </div>
+                        <div class="msg info" style="margin-top:16px;">本系统挂接闸机数据库，仅统计进出流水与车辆/通道信息，<b>不含收费金额与车位数据</b>。</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ====================== 道闸控制 ====================== -->
+            <section class="view" id="view-gate-control">
+                <div class="view-head">
+                    <div><h2>道闸控制</h2><div class="sub">各通道摄像头实时预览 · 道闸开关 · 抓拍</div></div>
+                    <div style="display:flex;gap:8px;align-items:center;">
+                        <div class="cam-gate-tabs" id="gcGateTabs"></div>
+                        <button class="btn btn-sm btn-ghost" id="gcRefreshBtn">↻ 刷新</button>
+                    </div>
+                </div>
+                <div class="cam-grid" id="gcCamGrid"></div>
+            </section>
+
+            <!-- ====================== 进出记录 ====================== -->
+            <section class="view" id="view-records">
+                <div class="view-head"><div><h2>车辆进出记录</h2><div class="sub">按条件筛选历史进出流水，支持导出</div></div></div>
+
+                <div class="card card-pad" style="margin-bottom:18px;">
+                    <form id="queryForm" class="filter-bar">
+                        <div class="form-group">
+                            <label for="plate_no">车牌号</label>
+                            <input type="text" id="plate_no" name="plate_no" placeholder="模糊匹配车牌">
+                        </div>
+                        <div class="form-group">
+                            <label for="start_time">开始时间</label>
+                            <input type="datetime-local" id="start_time" name="start_time">
+                        </div>
+                        <div class="form-group">
+                            <label for="end_time">结束时间</label>
+                            <input type="datetime-local" id="end_time" name="end_time">
+                        </div>
+                        <div class="form-group">
+                            <label for="inout_flag">进出状态</label>
+                            <select id="inout_flag" name="inout_flag">
+                                <option value="">全部</option>
+                                <option value="0">进</option>
+                                <option value="1">出</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="inout_car_group">用户组</label>
+                            <select id="inout_car_group" name="group_id"><option value="">全部</option></select>
+                        </div>
+                        <div class="actions">
+                            <button type="submit">查询</button>
+                            <button type="reset" class="btn-ghost">重置</button>
+                            <button type="button" id="exportRecordsBtn" class="btn-ghost">导出CSV</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="card card-pad">
+                    <div class="card-head">
+                        <span class="card-title">查询结果</span>
+                        <span class="row-count" id="recordCount">共 0 条记录</span>
+                    </div>
+                    <div id="inout-loading" class="hidden loading-text">加载中…</div>
+                    <div id="inout-message"></div>
+                    <div class="table-wrap">
+                        <table id="inout-resultTable" class="hidden">
+                            <thead>
+                                <tr>
+                                    <th>车牌号</th><th>用户姓名</th><th>手机号</th>
+                                    <th>进出时间</th><th>进出状态</th><th>是否开闸</th><th>通道</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inout-resultBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ====================== 统计报表 ====================== -->
+            <section class="view" id="view-reports">
+                <div class="view-head">
+                    <div><h2>统计报表</h2><div class="sub">基于进出流水的真实车流量统计</div></div>
+                    <div class="btn-row" id="reportRange">
+                        <button class="btn-ghost btn-sm" data-days="1">今日</button>
+                        <button class="btn-sm" data-days="7">近7天</button>
+                        <button class="btn-ghost btn-sm" data-days="30">近30天</button>
+                        <button class="btn-ghost btn-sm" id="reportExportBtn">导出CSV</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-4">
+                    <div class="metric accent-green"><div class="m-icon">⬇️</div><div class="m-label">总进场</div><div class="m-value" id="rs-in">—</div></div>
+                    <div class="metric accent-purple"><div class="m-icon">⬆️</div><div class="m-label">总出场</div><div class="m-value" id="rs-out">—</div></div>
+                    <div class="metric accent-blue"><div class="m-icon">📊</div><div class="m-label">日均进出</div><div class="m-value" id="rs-avg">—</div></div>
+                    <div class="metric accent-amber"><div class="m-icon">🚪</div><div class="m-label">闸机通道数</div><div class="m-value" id="rs-doors">—</div></div>
+                </div>
+
+                <div class="card card-pad" style="margin-top:18px;">
+                    <div class="card-head">
+                        <span class="card-title">进出趋势</span>
+                        <div class="chart-legend">
+                            <span><i style="background:var(--success)"></i>进场</span>
+                            <span><i style="background:var(--danger)"></i>出场</span>
+                        </div>
+                    </div>
+                    <div class="chart-wrap" id="reportChart"><div class="skeleton" style="height:260px"></div></div>
+                </div>
+            </section>
+
+            <!-- ====================== 车辆管理 ====================== -->
+            <section class="view" id="view-vehicles">
+                <div class="view-head"><div><h2>车辆管理</h2><div class="sub">车辆信息查询、新增、批量导入 / 删除 / 延期</div></div></div>
+
+                <div class="card card-pad" style="margin-bottom:18px;">
+                    <form id="carQueryForm" class="filter-bar">
+                        <div class="form-group">
+                            <label for="car_true_name">用户姓名</label>
+                            <input type="text" id="car_true_name" name="true_name" placeholder="车主姓名">
+                        </div>
+                        <div class="form-group">
+                            <label for="car_plate_no">车牌号</label>
+                            <input type="text" id="car_plate_no" name="plate_no" placeholder="模糊匹配车牌">
+                        </div>
+                        <div class="form-group">
+                            <label for="car_group">用户组</label>
+                            <select id="car_group" name="group_id"><option value="">全部</option></select>
+                        </div>
+                        <div class="actions">
+                            <button type="submit">查询</button>
+                            <button type="button" id="exportCarInfoBtn" class="btn-ghost">导出CSV</button>
+                            <button type="button" id="addCarBtn" class="btn-success">＋ 新增车辆</button>
+                            <button type="button" id="batchAddCarBtn" class="btn-ghost">批量新增</button>
+                            <button type="button" id="batchDeleteCarBtn" class="btn-danger">批量删除</button>
+                            <button type="button" id="batchExtendCarBtn" class="btn-ghost">批量延期</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="card card-pad">
+                    <div class="card-head"><span class="card-title">查询结果</span></div>
+                    <div id="car-loading" class="hidden loading-text">加载中…</div>
+                    <div id="car-message"></div>
+                    <div class="table-wrap">
+                        <table id="car-resultTable" class="hidden">
+                            <thead>
+                                <tr>
+                                    <th><input type="checkbox" id="selectAll"></th>
+                                    <th>用户姓名</th><th>手机号</th><th>车牌号</th><th>用户组</th>
+                                    <th>开始时间</th><th>结束时间</th><th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="car-resultBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ====================== 用户组 / 通道权限 ====================== -->
+            <section class="view" id="view-groups">
+                <div class="view-head">
+                    <div><h2>用户组 / 通道权限</h2><div class="sub">管理车主用户组及其闸机通道放行权限</div></div>
+                    <button type="button" id="addUserGroupBtn" class="btn-primary">＋ 新增用户组</button>
+                </div>
+
+                <div class="card card-pad">
+                    <div class="card-head"><span class="card-title">用户组列表</span></div>
+                    <div id="userGroup-loading" class="hidden loading-text">加载中…</div>
+                    <div id="userGroup-message"></div>
+                    <div class="table-wrap">
+                        <table id="userGroup-resultTable" class="hidden">
+                            <thead>
+                                <tr><th>序号</th><th>用户组名称</th><th>允许通道</th><th>操作</th></tr>
+                            </thead>
+                            <tbody id="userGroup-resultBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<!-- ============ 进出记录详情侧滑面板 ============ -->
+<div class="overlay" id="panelOverlay"></div>
+<aside class="side-panel" id="recordDetailPanel">
+    <div class="sp-head"><h3 style="font-size:16px;">进出记录详情</h3><span class="close-modal" id="closeRecordPanel">&times;</span></div>
+    <div class="sp-body" id="recordDetailBody"></div>
+</aside>
+
+<!-- ============ Toast ============ -->
+<div class="toast-stack" id="toastStack"></div>
+
+<!-- ============ 模态框（沿用原功能，IDs 保持不变） ============ -->
+<div id="editTimeModal" class="modal hidden">
+    <div class="modal-content">
+        <div class="modal-header"><h3>修改车辆信息</h3><span class="close-modal">&times;</span></div>
+        <div class="modal-body">
+            <input type="hidden" id="editPlateNo" value="">
+            <div class="form-group"><label for="editBeginTime">开始时间:</label><input type="datetime-local" id="editBeginTime"></div>
+            <div class="form-group"><label for="editEndTime">结束时间:</label><input type="datetime-local" id="editEndTime"></div>
+            <div class="form-group"><label for="editGroupId">用户组:</label>
+                <select id="editGroupId"><option value="">请选择用户组</option></select></div>
+        </div>
+        <div class="modal-footer"><button id="cancelEditBtn" class="btn-ghost">取消</button><button id="confirmEditBtn">确认</button></div>
+    </div>
+</div>
+
+<div id="addCarModal" class="modal hidden">
+    <div class="modal-content">
+        <div class="modal-header"><h3>新增车辆</h3><span class="close-modal">&times;</span></div>
+        <div class="modal-body">
+            <div class="form-section">
+                <h4>车主信息</h4>
+                <div class="form-group"><label for="addTrueName">姓名 <span class="required">*</span>:</label><input type="text" id="addTrueName" placeholder="请输入车主姓名"></div>
+                <div class="form-group"><label for="addMobile">手机号 <span class="required">*</span>:</label><input type="tel" id="addMobile" placeholder="请输入手机号"></div>
+                <div class="form-group"><label for="addGroupId">用户组 <span class="required">*</span>:</label><select id="addGroupId"><option value="">请选择用户组</option></select></div>
+            </div>
+            <div class="form-section">
+                <h4>车辆信息</h4>
+                <div class="form-group"><label for="addPlateNo">车牌号 <span class="required">*</span>:</label><input type="text" id="addPlateNo" placeholder="请输入车牌号"></div>
+                <div class="form-group"><label for="addKindId">收费类型 <span class="required">*</span>:</label><select id="addKindId"><option value="">请选择收费类型</option></select></div>
+                <div class="form-group"><label for="addBeginTime">开始时间 <span class="required">*</span>:</label><input type="datetime-local" id="addBeginTime"></div>
+                <div class="form-group"><label for="addEndTime">结束时间 <span class="required">*</span>:</label><input type="datetime-local" id="addEndTime"></div>
+            </div>
+            <div class="form-section">
+                <h4>📷 入口抓拍</h4>
+                <input type="hidden" id="addSnapTimestamp" value="">
+                <input type="hidden" id="addSnapFilePath" value="">
+                <div class="form-group"><label for="addSnapDoor">入口通道:</label><select id="addSnapDoor"><option value="">请选择</option></select></div>
+                <div class="cam-mini-preview" id="addCarCamPreview" style="margin-top:8px;"></div>
+                <button type="button" class="btn btn-sm btn-ghost" id="addCarSnapBtn" style="margin-top:6px;">📸 立即抓拍</button>
+            </div>
+        </div>
+        <div class="modal-footer"><button id="cancelAddCarBtn" class="btn-ghost">取消</button><button id="confirmAddCarBtn" class="btn-success">确认添加</button></div>
+    </div>
+</div>
+
+<div id="batchAddCarModal" class="modal hidden">
+    <div class="modal-content">
+        <div class="modal-header"><h3>批量新增车辆</h3><span class="close-modal">&times;</span></div>
+        <div class="modal-body">
+            <div class="form-section">
+                <h4>批量导入说明</h4>
+                <p style="color:var(--text-2);font-size:13px;margin-bottom:10px;">请下载模板，填写车辆信息后上传（支持 .xlsx / .xls / .csv）。</p>
+                <button type="button" id="downloadTemplateBtn" class="btn-ghost btn-sm">下载模板</button>
+                <div class="form-group" style="margin-top:12px;"><label for="batchFileUpload">上传文件:</label><input type="file" id="batchFileUpload" accept=".xlsx,.xls,.csv"></div>
+                <div id="batchImportStatus" class="hidden">
+                    <div class="progress-bar"><div id="importProgress" class="progress"></div></div>
+                    <p id="importStatistics" style="font-size:13px;color:var(--text-2);"></p>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer"><button id="cancelBatchAddBtn" class="btn-ghost">取消</button><button id="confirmBatchAddBtn">开始导入</button></div>
+    </div>
+</div>
+
+<div id="batchExtendCarModal" class="modal hidden">
+    <div class="modal-content">
+        <div class="modal-header"><h3>批量延期</h3><span class="close-modal">&times;</span></div>
+        <div class="modal-body">
+            <div class="form-section">
+                <h4>延期设置</h4>
+                <div class="form-group"><label for="batchExtendEndTime">新的结束时间 <span class="required">*</span>:</label><input type="datetime-local" id="batchExtendEndTime"></div>
+                <p id="selectedCarCount" style="color:var(--text-2);font-size:13px;">已选择 <span>0</span> 辆车</p>
+            </div>
+        </div>
+        <div class="modal-footer"><button id="cancelBatchExtendBtn" class="btn-ghost">取消</button><button id="confirmBatchExtendBtn">确认延期</button></div>
+    </div>
+</div>
+
+<div id="addUserGroupModal" class="modal hidden">
+    <div class="modal-content">
+        <div class="modal-header"><h3>新增用户组</h3><span class="close-modal">&times;</span></div>
+        <div class="modal-body">
+            <div class="form-group"><label for="addGroupName">用户组名称 <span class="required">*</span>:</label><input type="text" id="addGroupName" placeholder="请输入用户组名称"></div>
+        </div>
+        <div class="modal-footer"><button id="cancelAddUserGroupBtn" class="btn-ghost">取消</button><button id="confirmAddUserGroupBtn">确认添加</button></div>
+    </div>
+</div>
+
+<div id="editUserGroupModal" class="modal hidden">
+    <div class="modal-content">
+        <div class="modal-header"><h3>编辑用户组</h3><span class="close-modal">&times;</span></div>
+        <div class="modal-body">
+            <input type="hidden" id="editUserGroupId" value="">
+            <div class="form-group"><label for="editGroupName">用户组名称 <span class="required">*</span>:</label><input type="text" id="editGroupName" placeholder="请输入用户组名称"></div>
+            <div class="form-group"><label for="editGroupDoors">允许通道:</label><div id="editGroupDoors" class="door-selection"></div></div>
+        </div>
+        <div class="modal-footer"><button id="cancelEditUserGroupBtn" class="btn-ghost">取消</button><button id="confirmEditUserGroupBtn">确认修改</button></div>
+    </div>
+</div>
+
+<!-- 全屏摄像头模态 -->
+<div id="camFullscreenModal" class="modal hidden">
+    <div class="modal-content" style="width:96vw;max-width:1600px;background:var(--bg);">
+        <div class="modal-header" style="display:flex;justify-content:space-between;align-items:center;">
+            <h3>🎥 道闸实时画面 · 全屏</h3>
+            <span class="close-modal" id="closeCamFullscreen">&times;</span>
+        </div>
+        <div class="modal-body" style="padding:0;">
+            <div class="cam-fullscreen-grid" id="camFullscreenGrid"></div>
+        </div>
+    </div>
+</div>
+
+<script type="module" src="/js/main.js"></script>
+<script>
+// 进出记录查询表单的默认时间值（北京时间 UTC+8）：开始=一个月前0点，结束=今天23:59
+document.addEventListener('DOMContentLoaded', function () {
+    const endTimeInput = document.getElementById('end_time');
+    const startTimeInput = document.getElementById('start_time');
+    const queryForm = document.getElementById('queryForm');
+    if (!endTimeInput || !startTimeInput) return;
+
+    const now = new Date();
+    const utcOffset = now.getTimezoneOffset() * 60 * 1000;
+    const beijingTime = new Date(now.getTime() - utcOffset + 8 * 60 * 60 * 1000);
+    const oneMonthAgo = new Date(beijingTime);
+    oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
+    beijingTime.setHours(23, 59, 59, 999);
+    oneMonthAgo.setHours(0, 0, 0, 0);
+
+    function fmt(d) {
+        const p = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+    }
+    endTimeInput.value = fmt(beijingTime);
+    startTimeInput.value = fmt(oneMonthAgo);
+
+    if (queryForm) {
+        queryForm.addEventListener('submit', function (e) {
+            const s = new Date(startTimeInput.value + ':00');
+            const en = new Date(endTimeInput.value + ':00');
+            if (en < s) { alert('结束时间不能早于开始时间'); e.preventDefault(); return; }
+            if (en - s > 180 * 24 * 60 * 60 * 1000) { alert('时间跨度不能超过半年'); e.preventDefault(); }
+        });
+    }
+});
+</script>
+</body>
+</html>

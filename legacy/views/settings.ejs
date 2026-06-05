@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>设置 · ParkFlow</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <div class="content" style="max-width:720px;margin:0 auto;">
+        <div class="view-head" style="margin-top:8px;">
+            <div>
+                <h2>系统设置</h2>
+                <div class="sub">数据库连接配置</div>
+            </div>
+            <div class="btn-row">
+                <a href="/" class="icon-btn" title="返回">←</a>
+                <a href="/logout" class="icon-btn" title="退出登录">⎋</a>
+            </div>
+        </div>
+
+        <div class="card card-pad">
+            <div class="card-head"><span class="card-title">数据库连接配置</span></div>
+            <form id="configForm">
+                <div class="form-group">
+                    <label for="host">主机地址</label>
+                    <input type="text" id="host" name="host" value="<%= config ? config.host : '' %>" required>
+                </div>
+                <div class="form-group">
+                    <label for="port">端口号</label>
+                    <input type="number" id="port" name="port" value="<%= config ? config.port : 3306 %>" required>
+                </div>
+                <div class="form-group">
+                    <label for="username">用户名</label>
+                    <input type="text" id="username" name="username" value="<%= config ? config.username : '' %>" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">密码</label>
+                    <input type="password" id="password" name="password" value="<%= config ? config.password : '' %>">
+                </div>
+                <div class="form-group">
+                    <label for="database">数据库名</label>
+                    <input type="text" id="database" name="database" value="<%= config ? config.database : 'pk_box' %>" required>
+                </div>
+                <div class="form-actions">
+                    <button type="button" id="testConnection" class="btn-ghost">测试连接</button>
+                    <button type="submit">保存配置</button>
+                </div>
+            </form>
+            <div id="configMessage"></div>
+        </div>
+    </div>
+
+    <div class="toast-stack" id="toastStack"></div>
+    <script type="module" src="/js/main.js"></script>
+</body>
+</html>

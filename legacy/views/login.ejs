@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 · ParkFlow</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <div class="login-page">
+        <div class="login-card">
+            <div class="brand" style="border:none;justify-content:center;height:auto;margin-bottom:8px;">
+                <div class="logo">P</div>
+                <div class="name">Park<span>Flow</span></div>
+            </div>
+            <p style="text-align:center;color:var(--text-3);font-size:13px;margin-bottom:24px;">停车管理系统</p>
+
+            <% if (errorMessage) { %>
+                <div class="msg error" style="margin-bottom:18px;"><%= errorMessage %></div>
+            <% } %>
+
+            <form id="loginForm" action="/login" method="POST">
+                <div class="form-group">
+                    <label for="username">用户名</label>
+                    <input type="text" id="username" name="username" required autofocus>
+                </div>
+                <div class="form-group">
+                    <label for="password">密码</label>
+                    <input type="password" id="password" name="password" required>
+                </div>
+                <button type="submit" style="width:100%;margin-top:8px;">登录</button>
+            </form>
+        </div>
+    </div>
+</body>
+</html>
